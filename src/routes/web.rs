@@ -3,9 +3,11 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::auth::{
-    confirmed_password, email_verification, new_password, password_reset_link, registration, session, verified_email,
+    confirmed_password, email_verification, new_password, password_reset_link, registration, session,
+    two_factor_challenge, verified_email,
 };
 use crate::http::handlers::settings::{appearance, password, profile, security};
+use crate::http::handlers::two_factor::{authentication, confirmation, qr_code, recovery_codes, secret_key};
 use crate::http::handlers::{dashboard, welcome};
 use crate::http::middleware::require_password;
 
@@ -18,6 +20,9 @@ pub fn routes(route: &mut Router) {
 
         route.get("/login", session::create);
         route.post("/login", session::store);
+
+        route.get("/two-factor-challenge", two_factor_challenge::create);
+        route.post("/two-factor-challenge", two_factor_challenge::store);
 
         route.get("/forgot-password", password_reset_link::create);
         route
@@ -47,6 +52,16 @@ pub fn routes(route: &mut Router) {
         route.redirect("/settings", "/settings/profile");
         route.get("/settings/profile", profile::edit);
         route.patch("/settings/profile", profile::update);
+
+        route.middleware(require_password).group(|route| {
+            route.post("/user/two-factor-authentication", authentication::store);
+            route.delete("/user/two-factor-authentication", authentication::destroy);
+            route.post("/user/confirmed-two-factor-authentication", confirmation::store);
+            route.get("/user/two-factor-qr-code", qr_code::show);
+            route.get("/user/two-factor-secret-key", secret_key::show);
+            route.get("/user/two-factor-recovery-codes", recovery_codes::index);
+            route.post("/user/two-factor-recovery-codes", recovery_codes::store);
+        });
     });
 
     route

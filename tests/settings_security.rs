@@ -6,8 +6,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn the_security_page_renders(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+async fn the_security_page_shows_the_two_factor_state(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_two_factor().create().await?;
 
     app.get("/settings/security")
         .acting_as(&user)
@@ -16,7 +16,9 @@ async fn the_security_page_renders(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("settings/security")
-        .equals("passwordRules", "minlength: 8;");
+        .equals("canManageTwoFactor", true)
+        .equals("twoFactorEnabled", true)
+        .equals("requiresConfirmation", true);
 
     Ok(())
 }

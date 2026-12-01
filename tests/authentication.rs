@@ -1,3 +1,4 @@
+use app::http::handlers::auth::two_factor_challenge;
 use app::http::handlers::dashboard;
 use app::models::User;
 use laravel::model::create;
@@ -38,6 +39,20 @@ async fn the_email_is_not_case_sensitive_when_logging_in(app: Application) -> la
         .form([("email", "Taylor@Example.com"), ("password", "password")])
         .await
         .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_with_two_factor_are_sent_to_the_challenge(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory().with_two_factor() { password: "password" }).await?;
+
+    app.post("/login")
+        .form([("email", user.email.as_str()), ("password", "password")])
+        .await
+        .assert_redirect_to(route!(two_factor_challenge::create)?)
+        .assert_session_has("login.id", user.id)
+        .assert_guest();
 
     Ok(())
 }

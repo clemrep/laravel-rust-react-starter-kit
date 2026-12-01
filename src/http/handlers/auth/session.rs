@@ -3,8 +3,9 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::validation::ValidRequest;
+use laravel::validation::{ValidRequest, invalid};
 
+use crate::http::handlers::auth::two_factor_challenge;
 use crate::http::handlers::dashboard;
 use crate::models::User;
 
@@ -25,22 +26,27 @@ pub async fn create() -> Page {
     inertia::render("auth/login", props! { canResetPassword => true })
 }
 
-pub async fn store(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
+pub async fn store(auth: Auth<User>, session: Session, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
     let limit = Limit::per_minute(5);
     let key = format!("login:{}|{}", login.email, login.request().ip());
 
     rate_limit::check(&key, limit).await??;
 
-    if let Err(error) = auth
-        .attempt(&login.email, &login.password)
-        .remember(login.remember)
-        .await
-    {
+    let Some(user) = auth.validate(&login.email, &login.password).await? else {
         rate_limit::hit(&key, limit).await?;
-        return Err(error);
-    }
+        invalid!(email => "These credentials do not match our records.");
+    };
 
     rate_limit::clear(&key).await?;
+
+    if user.has_enabled_two_factor_authentication() {
+        session.put(two_factor_challenge::PENDING_USER, user.id);
+        session.put(two_factor_challenge::PENDING_REMEMBER, login.remember);
+
+        return Ok(redirect!(two_factor_challenge::create));
+    }
+
+    auth.login(&user).remember(login.remember).await?;
 
     Ok(Redirect::intended(dashboard::show, ()))
 }
