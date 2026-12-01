@@ -7,14 +7,32 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**'],
+        ignorePatterns: [
+            'public/**',
+            'bootstrap/ssr/**',
+            'storage/**',
+            'target/**',
+            'resources/js/components/ui/*',
+        ],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
-        printWidth: 120,
+        printWidth: 80,
         tabWidth: 4,
+        semi: true,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**'],
+        singleAttributePerLine: false,
+        htmlWhitespaceSensitivity: 'css',
+        ignorePatterns: [
+            '**/*.md',
+            '.github/**',
+            'resources/views/**',
+            'resources/js/components/ui/*',
+        ],
+        sortTailwindcss: {
+            functions: ['clsx', 'cn', 'cva'],
+            stylesheet: 'resources/css/app.css',
+        },
     },
     plugins: lazyPlugins(() => [
         laravel({
@@ -24,7 +42,7 @@ export default defineConfig({
             detectTls: false,
         }),
         inertia(),
-        react(),
+        react({ compiler: true }),
         tailwindcss(),
         wgslVitePlugin(),
     ]),
