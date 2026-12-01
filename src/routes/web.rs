@@ -3,9 +3,11 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::auth::{
-    email_verification, new_password, password_reset_link, registration, session, verified_email,
+    confirmed_password, email_verification, new_password, password_reset_link, registration, session, verified_email,
 };
+use crate::http::handlers::settings::{appearance, password, profile, security};
 use crate::http::handlers::{dashboard, welcome};
+use crate::http::middleware::require_password;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -36,6 +38,15 @@ pub fn routes(route: &mut Router) {
         route
             .get("/email/verify/{id}/{hash}", verified_email::show)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+
+        route.get("/user/confirm-password", confirmed_password::create);
+        route
+            .post("/user/confirm-password", confirmed_password::store)
+            .middleware(Throttle::per_minute(6).bucket("password-confirmation"));
+
+        route.redirect("/settings", "/settings/profile");
+        route.get("/settings/profile", profile::edit);
+        route.patch("/settings/profile", profile::update);
     });
 
     route
@@ -43,6 +54,15 @@ pub fn routes(route: &mut Router) {
         .middleware(RequireVerifiedEmail)
         .group(|route| {
             route.get("/dashboard", dashboard::show);
+
+            route.delete("/settings/profile", profile::destroy);
+            route
+                .get("/settings/security", security::edit)
+                .middleware(require_password);
+            route
+                .put("/settings/password", password::update)
+                .middleware(Throttle::per_minute(6).bucket("password-update"));
+            route.get("/settings/appearance", appearance::edit);
         });
 
     route.fallback(async || laravel::abort(404));

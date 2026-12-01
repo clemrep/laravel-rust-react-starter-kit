@@ -13,6 +13,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         Ok(props! {
             name => laravel::config().app.name.clone(),
             auth => json!({ "user": user }),
+            sidebarOpen => request.cookie("sidebar_state").is_none_or(|state| state == "true"),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
     }
